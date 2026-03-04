@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Least Squares Regression Practice</title>
+    
+    <!-- Google Fonts: Poppins -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- MathJax Configuration -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'],['\\(', '\\)']],
+                displayMath: [['$$', '$$'],['\\[', '\\]']]
+            },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    
+    <!-- Load MathJax -->
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f8fafc;
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .fade-in {
+            animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .table-header th {
+            background: linear-gradient(to right, #6366f1, #8b5cf6);
+            color: white;
+            padding: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            letter-spacing: 0.05em;
+        }
+        .table-row td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #f1f5f9;
+            color: #334155;
+            font-weight: 500;
+        }
+        .table-row:last-child td { border-bottom: none; }
+        .table-row:nth-child(even) { background-color: #f8fafc; }
+        
+        .input-field {
+            border: 2px dashed #cbd5e1;
+            background-color: #f8fafc;
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: #334155;
+            font-family: monospace;
+            text-align: center;
+            width: 100%;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+        .input-field:focus {
+            border-color: #8b5cf6;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+        }
+        
+        .chart-container-print {
+            border: 2px solid #e2e8f0;
+            background-color: #ffffff;
+            border-radius: 16px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 text-white p-8 shadow-2xl relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-full opacity-20 pointer-events-none" style="background: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCI+CjxwYXRoIGQ9Ik0wIDBoNDB2NDBIMHoiIGZpbGw9Im5vbmUiLz4KPHBhdGggZD0iTTAgMGwxMCAxME0xMCAwTDAgMTBNMjAgMGwxMCAxME0zMCAwTDIwIDEwTTAgMjBsMTAgMTBNMTAgMjBMMCAzME0yMCAyMGwxMCAxME0zMCAyMEwyMCAzMCIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIG9wYWNpdHk9IjAuMSIvPjwvc3ZnPg==')"></div>
+        <div class="max-w-7xl mx-auto relative z-10 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-4xl font-bold tracking-tight mb-2 flex items-center gap-3">
+                    📈 Line of Best Fit <span class="text-fuchsia-200 font-light">&</span> Least Squares
+                </h1>
+                <p class="text-violet-100 text-lg opacity-90 font-medium">Calculate $r$, $m$, $c$, and precisely plot your regression line!</p>
+            </div>
+            <button onclick="generateProblem()" class="px-8 py-3 bg-white text-fuchsia-600 rounded-full hover:bg-slate-50 font-bold transition-all transform hover:scale-105 shadow-[0_0_20px_rgba(255,255,255,0.3)] flex items-center gap-2">
+                ✨ Generate New Data
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl mx-auto mt-10 px-4 pb-20 w-full flex-grow">
+        <div id="app-content" class="w-full flex flex-col fade-in space-y-8">
+            <!-- Content Injected via JS -->
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration & Contexts ---
+        const contexts =[
+            { x: "Hours Studied", y: "Test Score", xUnit: "hrs", yUnit: "pts" },
+            { x: "Temperature", y: "Ice Cream Sales", xUnit: "°C", yUnit: "₱" },
+            { x: "Car Age", y: "Resale Value", xUnit: "years", yUnit: "₱k" },
+            { x: "Absences", y: "Final Grade", xUnit: "days", yUnit: "%" },
+            { x: "Speed", y: "Travel Time", xUnit: "km/h", yUnit: "min" },
+            { x: "Advertising Budget", y: "New Customers", xUnit: "₱k", yUnit: "people" },
+            { x: "Daily Steps", y: "Resting Heart Rate", xUnit: "1000s", yUnit: "bpm" }
+        ];
+
+        // --- State ---
+        let currentData = null;
+        let chartInstances = {};
+        let solutionRevealed = false;
+
+        // --- Math Logic ---
+        function calculateStats(data) {
+            let n = data.length;
+            let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0, sumY2 = 0;
+            data.forEach(p => {
+                sumX += p.x;
+                sumY += p.y;
+                sumXY += p.x * p.y;
+                sumX2 += p.x * p.x;
+                sumY2 += p.y * p.y;
+            });
+
+            // Exact calculations
+            let meanX_exact = sumX / n;
+            let meanY_exact = sumY / n;
+            let varX_exact = (sumX2 - (Math.pow(sumX, 2) / n)) / (n - 1);
+            let varY_exact = (sumY2 - (Math.pow(sumY, 2) / n)) / (n - 1);
+            let sx_exact = Math.sqrt(varX_exact);
+            let sy_exact = Math.sqrt(varY_exact);
+
+            let numerator = (n * sumXY) - (sumX * sumY);
+            let denomX = (n * sumX2) - Math.pow(sumX, 2);
+            let denomY = (n * sumY2) - Math.pow(sumY, 2);
+            let denomTotal = denomX * denomY;
+            let r_exact = (denomTotal === 0) ? 0 : numerator / Math.sqrt(denomTotal);
+
+            // Simulating Student's Calculator (Rounded to 4 Decimal Places)
+            let meanX = Number(meanX_exact.toFixed(4));
+            let meanY = Number(meanY_exact.toFixed(4));
+            let sx = Number(sx_exact.toFixed(4));
+            let sy = Number(sy_exact.toFixed(4));
+            let r = Number(r_exact.toFixed(4));
+
+            // Least Squares Method using Rounded Values
+            let m_exact = r * (sy / sx);
+            let m = Number(m_exact.toFixed(4));
+
+            let c_exact = meanY - (m * meanX);
+            let c = Number(c_exact.toFixed(4));
+
+            return { n, sumX, sumY, sumXY, sumX2, sumY2, meanX, meanY, sx, sy, r, m, c };
+        }
+
+        // --- Data Generation ---
+        function generateData() {
+            const categories =['strong_pos', 'mod_pos', 'weak_neg', 'mod_neg', 'strong_neg'];
+            const targetCat = categories[Math.floor(Math.random() * categories.length)];
+            const ctx = contexts[Math.floor(Math.random() * contexts.length)];
+            
+            let points =[];
+            let valid = false;
+            let attempts = 0;
+
+            const ranges = {
+                'strong_pos':[0.75, 0.99], 'mod_pos':[0.50, 0.74], 
+                'weak_neg':[-0.49, -0.25], 'mod_neg': [-0.74, -0.50], 'strong_neg':[-0.99, -0.75]
+            };
+
+            while (!valid && attempts < 500) {
+                attempts++;
+                points =[];
+                const n = Math.floor(Math.random() * 4) + 6; // 6 to 9 points
+                
+                for(let i=0; i<n; i++) {
+                    let x = Math.floor(Math.random() * 15) + 2; 
+                    if(ctx.x === "Temperature") x += 20; 
+                    if(ctx.x === "Daily Steps") x = Math.floor(Math.random() * 10) + 2; 
+                    points.push({ x: x, y: 0 }); 
+                }
+                points.sort((a,b) => a.x - b.x);
+
+                const noiseFactor = targetCat.includes('strong') ? 1 : (targetCat.includes('mod') ? 3 : 6);
+                const slopeDir = targetCat.includes('neg') ? -1 : 1;
+                
+                // Adjust base y to guarantee positive y-values, especially for negative slopes
+                let maxX = Math.max(...points.map(p => p.x));
+                let base_y = 60;
+                if (slopeDir === -1) {
+                    base_y = (maxX * 2.5) + 30; // Shift well above 0
+                }
+
+                let tempValid = true;
+                points.forEach(p => {
+                    let noise = (Math.random() - 0.5) * noiseFactor * 5; 
+                    let y = (slopeDir * p.x * 2.5) + base_y + noise; 
+                    p.y = Math.round(y); 
+                    if (p.y <= 2) tempValid = false; // Prevent zeros
+                });
+
+                if (!tempValid) continue;
+
+                let calculations = calculateStats(points);
+                const [min, max] = ranges[targetCat];
+                if (calculations.r >= min && calculations.r <= max) valid = true;
+            }
+
+            const stats = calculateStats(points);
+            
+            // System internally selects Q1 and Q3 x-values for graphing
+            let sortedX = points.map(p => p.x).sort((a,b) => a-b);
+            let q1Index = Math.floor(sortedX.length * 0.25);
+            let q3Index = Math.floor(sortedX.length * 0.75);
+            let x1 = sortedX[q1Index];
+            let x2 = sortedX[q3Index];
+
+            // Ensure points are distinct
+            if (x1 === x2) {
+                x1 = sortedX[0];
+                x2 = sortedX[sortedX.length - 1];
+            }
+
+            let y1 = Number((stats.m * x1 + stats.c).toFixed(4));
+            let y2 = Number((stats.m * x2 + stats.c).toFixed(4));
+
+            const allX = points.map(p => p.x);
+            const allY = points.map(p => p.y);
+            
+            return {
+                context: ctx,
+                points: points,
+                stats: stats,
+                graphData: { x1, y1, x2, y2 },
+                scale: { 
+                    minX: Math.floor(Math.min(...allX, x1, x2) * 0.8), 
+                    maxX: Math.ceil(Math.max(...allX, x1, x2) * 1.1),
+                    minY: Math.floor(Math.min(...allY, y1, y2) * 0.8),
+                    maxY: Math.ceil(Math.max(...allY, y1, y2) * 1.1)
+                }
+            };
+        }
+
+        // --- Rendering ---
+        function renderProblem() {
+            solutionRevealed = false;
+            const c = currentData.context;
+            const pts = currentData.points;
+            
+            const tableRows = pts.map((p, i) => `
+                <tr class="table-row">
+                    <td class="font-bold text-slate-400">${i+1}</td>
+                    <td class="font-bold text-violet-700">${p.x}</td>
+                    <td class="font-bold text-fuchsia-700">${p.y}</td>
+                </tr>
+            `).join('');
+
+            const html = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    
+                    <!-- Left Column: Step 1 (Data & Plot) -->
+                    <div class="lg:col-span-7 space-y-6">
+                        
+                        <!-- Step 1: Data and Scatter Plot -->
+                        <div class="glass-card rounded-3xl overflow-hidden shadow-lg border-t-4 border-t-violet-500">
+                            <div class="bg-white p-6 pb-4 border-b border-slate-100">
+                                <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                                    <span class="bg-violet-100 text-violet-600 w-8 h-8 rounded-full flex items-center justify-center text-sm">1</span> 
+                                    The Data Set and Scatter Plot
+                                </h2>
+                                <p class="text-sm text-slate-500 mt-1">Variables: <strong>${c.x}</strong> ($x$) vs. <strong>${c.y}</strong> ($y$). Draw a scatter plot based on the data set.</p>
+                            </div>
+                            
+                            <div class="flex flex-col gap-6 p-6 bg-slate-50">
+                                <div class="w-full flex justify-center">
+                                    <div class="w-full sm:w-2/3 md:w-1/2">
+                                        <table class="min-w-full bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+                                            <thead class="table-header"><tr>
+                                                <th>#</th>
+                                                <th>$x$ (${c.xUnit})</th>
+                                                <th>$y$ (${c.yUnit})</th>
+                                            </tr></thead>
+                                            <tbody class="divide-y divide-slate-100">${tableRows}</tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="w-full">
+                                    <div class="chart-container-print p-4 shadow-inner h-[400px] relative rounded-xl border-2 border-slate-200 bg-white">
+                                        <canvas id="scatterChart"></canvas>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Stats, Equation, Plotting Math -->
+                    <div class="lg:col-span-5 space-y-6">
+                        
+                        <!-- Step 2: Calculator Work -->
+                        <div class="glass-card bg-white p-6 rounded-3xl shadow-lg border-t-4 border-t-fuchsia-500">
+                            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2 mb-4">
+                                <span class="bg-fuchsia-100 text-fuchsia-600 w-8 h-8 rounded-full flex items-center justify-center text-sm">2</span> 
+                                Statistics
+                            </h2>
+                            <p class="text-sm text-slate-600 mb-4 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                                Use your calculator to find the sample means and standard deviations. <strong class="text-fuchsia-600">Round all to 4 decimal places.</strong> Everyone must compute Pearson's $r$ using a 5-column table and the formula below.
+                            </p>
+                            <div class="grid grid-cols-2 gap-4 text-center mb-4">
+                                <div><label class="block text-sm font-semibold mb-1">$\\bar{x}$</label><input type="text" class="input-field" placeholder="____"></div>
+                                <div><label class="block text-sm font-semibold mb-1">$\\bar{y}$</label><input type="text" class="input-field" placeholder="____"></div>
+                                <div><label class="block text-sm font-semibold mb-1">$s_x$</label><input type="text" class="input-field" placeholder="____"></div>
+                                <div><label class="block text-sm font-semibold mb-1">$s_y$</label><input type="text" class="input-field" placeholder="____"></div>
+                            </div>
+                            <div class="bg-fuchsia-50 p-4 rounded-xl text-center mb-4 text-fuchsia-900 border border-fuchsia-100 overflow-x-auto text-sm md:text-base">
+                                $$r = \\frac{n(\\sum xy) - (\\sum x)(\\sum y)}{\\sqrt{[n(\\sum x^2) - (\\sum x)^2][n(\\sum y^2) - (\\sum y)^2]}}$$
+                            </div>
+                            <div class="px-4 text-center">
+                                <label class="block text-sm font-semibold mb-1">Pearson $r$</label>
+                                <input type="text" class="input-field !text-lg mx-auto !w-32" placeholder="____">
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Equation -->
+                        <div class="glass-card bg-white p-6 rounded-3xl shadow-lg border-t-4 border-t-orange-400">
+                            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2 mb-4">
+                                <span class="bg-orange-100 text-orange-600 w-8 h-8 rounded-full flex items-center justify-center text-sm">3</span> 
+                                Equation of the Line
+                            </h2>
+                            <p class="text-sm text-slate-600 mb-3">Calculate slope $m$ and y-intercept $c$ using these formulas (round to 4 decimal places):</p>
+                            <div class="bg-orange-50 p-4 rounded-xl text-center mb-4 text-orange-900 border border-orange-100">
+                                <div class="mb-2">$$m = r \\frac{s_y}{s_x}$$</div>
+                                <div>$$c = \\bar{y} - m\\bar{x}$$</div>
+                            </div>
+                            <div class="flex items-center justify-center gap-2 font-bold text-lg text-slate-700 bg-slate-50 p-4 rounded-xl border border-dashed border-slate-300 flex-wrap">
+                                <span>$\\hat{y} = $</span>
+                                <input type="text" class="input-field !w-24 !p-2" placeholder="m">
+                                <span>$x \\; + $</span>
+                                <input type="text" class="input-field !w-24 !p-2" placeholder="c">
+                            </div>
+                        </div>
+
+                        <!-- Step 4: Graphing Instructions & Inputs -->
+                        <div class="glass-card bg-white p-6 rounded-3xl shadow-lg border-t-4 border-t-blue-500 relative">
+                            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2 mb-2">
+                                <span class="bg-blue-100 text-blue-600 w-8 h-8 rounded-full flex items-center justify-center text-sm">4</span> 
+                                Plot the Line
+                            </h2>
+                            <p class="text-sm text-slate-600 mb-4 bg-blue-50 p-3 rounded-lg border border-blue-100">
+                                Pick two $x$-values (e.g., slightly above min and slightly below max). Calculate their $y$-values using your equation, plot them with your scatter plot, and connect them with a line to draw your line of best fit!
+                            </p>
+                            
+                            <div class="flex flex-col sm:flex-row justify-center gap-4 mb-6">
+                                <div class="text-center bg-slate-50 px-4 py-4 rounded-xl border border-slate-200 shadow-sm w-full">
+                                    <span class="block text-xs uppercase font-bold text-slate-400 mb-3 tracking-wider">Point 1</span>
+                                    <div class="flex flex-col gap-3 font-mono font-bold text-slate-800">
+                                        <div class="flex justify-center items-center gap-2"><span>$x_1 =$</span> <input type="text" class="input-field !w-16" placeholder="?"></div>
+                                        <div class="flex justify-center items-center gap-2"><span>$y_1 =$</span> <input type="text" class="input-field !w-16" placeholder="?"></div>
+                                    </div>
+                                </div>
+                                <div class="text-center bg-slate-50 px-4 py-4 rounded-xl border border-slate-200 shadow-sm w-full">
+                                    <span class="block text-xs uppercase font-bold text-slate-400 mb-3 tracking-wider">Point 2</span>
+                                    <div class="flex flex-col gap-3 font-mono font-bold text-slate-800">
+                                        <div class="flex justify-center items-center gap-2"><span>$x_2 =$</span> <input type="text" class="input-field !w-16" placeholder="?"></div>
+                                        <div class="flex justify-center items-center gap-2"><span>$y_2 =$</span> <input type="text" class="input-field !w-16" placeholder="?"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="text-center">
+                                <button onclick="revealSolution()" id="btn-reveal" class="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white px-6 py-4 rounded-full shadow-lg font-bold text-lg transition-all transform hover:-translate-y-1 hover:shadow-xl w-full flex items-center justify-center gap-2 mx-auto">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                    Check My Answer & Reveal Solution
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Full Width Solution Area (Hidden Initially) -->
+                    <div id="solution-container" class="lg:col-span-12 hidden glass-card bg-white p-8 rounded-3xl shadow-xl border-2 border-emerald-400 mb-10">
+                        <h3 class="text-3xl font-bold text-emerald-600 mb-8 text-center flex items-center justify-center gap-3">
+                            ✅ Step-by-Step Solution
+                        </h3>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                            <!-- Solution Left: Manual Calculation -->
+                            <div class="space-y-6">
+                                <div class="bg-blue-50 p-6 rounded-2xl border border-blue-100">
+                                    <h4 class="font-bold text-blue-800 mb-4 text-lg border-b border-blue-200 pb-2">1. Manual Calculation Table</h4>
+                                    <div class="overflow-x-auto rounded-xl border border-blue-200">
+                                        <table class="min-w-full bg-white text-sm">
+                                            <thead class="table-header !bg-blue-600"><tr><th>$x$</th><th>$y$</th><th>$xy$</th><th>$x^2$</th><th>$y^2$</th></tr></thead>
+                                            <tbody id="sol-table-body" class="divide-y divide-blue-50 text-center text-slate-700"></tbody>
+                                            <tfoot id="sol-table-foot" class="bg-blue-50 text-center text-xs sm:text-sm"></tfoot>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="bg-amber-50 p-6 rounded-2xl border border-amber-100 text-center flex flex-col items-center">
+                                    <h4 class="font-bold text-amber-800 mb-4 text-lg border-b border-amber-200 pb-2 w-full text-left">2. Pearson's $r$ Formula</h4>
+                                    <div class="overflow-x-auto text-sm md:text-base mb-4 py-2 w-full" id="sol-r-formula"></div>
+                                    <div class="text-xl font-bold text-amber-900 bg-amber-100 py-3 rounded-lg border border-amber-200 inline-block px-8 mt-2" id="sol-r-result"></div>
+                                </div>
+                            </div>
+
+                            <!-- Solution Right: Equation & Graphing -->
+                            <div class="space-y-6 flex flex-col justify-start">
+                                <div class="bg-emerald-50 p-6 rounded-2xl border border-emerald-100">
+                                    <h4 class="font-bold text-emerald-800 mb-4 text-lg border-b border-emerald-200 pb-2">3. Calculator Stats</h4>
+                                    <ul class="grid grid-cols-2 gap-4 text-slate-800 font-mono text-base md:text-lg text-center" id="sol-stats-list">
+                                        <!-- Injected via JS -->
+                                    </ul>
+                                </div>
+                                
+                                <div class="bg-indigo-50 p-6 rounded-2xl border border-indigo-100">
+                                    <h4 class="font-bold text-indigo-800 mb-4 text-lg border-b border-indigo-200 pb-2">4. Slope & Intercept</h4>
+                                    <div class="space-y-6 text-slate-800 text-sm sm:text-base font-mono" id="sol-formulas">
+                                        <!-- Injected via JS -->
+                                    </div>
+                                </div>
+
+                                <div class="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white p-6 rounded-2xl text-center shadow-lg transform transition hover:scale-[1.02]">
+                                    <h4 class="text-sm uppercase tracking-wider font-semibold opacity-90 mb-2">Final Equation</h4>
+                                    <div class="text-2xl sm:text-3xl font-bold font-mono py-2" id="sol-equation"></div>
+                                </div>
+                                
+                                <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200 text-center">
+                                    <h4 class="font-bold text-slate-800 mb-3">5. Chosen Graphing Points</h4>
+                                    <p class="text-sm text-slate-600 mb-4">Using the computed $\\hat{y} = mx + c$ equation at two chosen $x$-values:</p>
+                                    <div class="flex flex-col sm:flex-row justify-center gap-6 font-mono font-bold text-slate-800 text-base md:text-lg">
+                                        <div class="bg-white px-4 py-3 border border-slate-200 rounded-lg shadow-sm" id="sol-pt1"></div>
+                                        <div class="bg-white px-4 py-3 border border-slate-200 rounded-lg shadow-sm" id="sol-pt2"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Solved Graph Area -->
+                        <div class="mt-8 bg-slate-50 p-6 rounded-2xl border border-slate-200 text-center w-full">
+                            <h4 class="font-bold text-slate-800 mb-4 text-lg border-b border-slate-200 pb-2 text-left">6. Solved Scatter Plot & Line of Best Fit</h4>
+                            <div class="chart-container-print bg-white p-4 shadow-inner h-[420px] relative w-full rounded-xl">
+                                <canvas id="solutionChart"></canvas>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+            `;
+
+            const container = document.getElementById('app-content');
+            container.innerHTML = html;
+            if(window.MathJax) MathJax.typesetPromise([container]);
+            initChart('scatterChart', false);
+        }
+
+        function initChart(canvasId, showSolution) {
+            const ctx = document.getElementById(canvasId);
+            if(chartInstances[canvasId]) chartInstances[canvasId].destroy();
+            
+            const s = currentData.scale;
+            const c = currentData.context;
+            const g = currentData.graphData;
+            const stats = currentData.stats;
+            
+            // If showSolution is false, pointData is empty, making the graph completely blank
+            const pointData = showSolution ? currentData.points.map(p => ({x: p.x, y: p.y})) : [];
+            
+            const datasets =[{
+                type: 'scatter',
+                label: 'Observed Data',
+                data: pointData,
+                backgroundColor: '#8b5cf6', // Violet
+                borderColor: '#6d28d9',
+                borderWidth: 1,
+                pointRadius: 7,
+                pointHoverRadius: 9
+            }];
+
+            if (showSolution) {
+                // The calculated Line of Best Fit points (Quartiles)
+                datasets.push({
+                    type: 'scatter',
+                    label: 'Calculated Points',
+                    data:[{ x: g.x1, y: g.y1 }, { x: g.x2, y: g.y2 }],
+                    backgroundColor: '#fbbf24', // Amber
+                    borderColor: '#b45309',
+                    pointStyle: 'star',
+                    pointRadius: 12,
+                    pointHoverRadius: 15,
+                    borderWidth: 2,
+                    order: 1
+                });
+
+                // Extended line spanning the full graph width
+                const lineMinY = stats.m * s.minX + stats.c;
+                const lineMaxY = stats.m * s.maxX + stats.c;
+
+                datasets.push({
+                    type: 'line',
+                    label: 'Line of Best Fit',
+                    data:[{ x: s.minX, y: lineMinY }, { x: s.maxX, y: lineMaxY }],
+                    borderColor: '#f43f5e', // Rose
+                    borderWidth: 3,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0,
+                    order: 2
+                });
+            }
+
+            const blackColor = '#334155'; // Slate 700
+            const gridColor = '#e2e8f0'; // Slate 200
+            
+            chartInstances[canvasId] = new Chart(ctx, {
+                data: { datasets: datasets },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    scales: {
+                        x: { 
+                            type: 'linear', position: 'bottom', min: s.minX, max: s.maxX, 
+                            title: { display: true, text: `${c.x} (${c.xUnit})`, font: {family: 'Poppins', weight:'600', size: 14}, color: blackColor }, 
+                            grid: { color: gridColor }, ticks: { color: blackColor, font: {family: 'Poppins', weight: '500'} }
+                        },
+                        y: { 
+                            min: s.minY, max: s.maxY, 
+                            title: { display: true, text: `${c.y} (${c.yUnit})`, font: {family: 'Poppins', weight:'600', size: 14}, color: blackColor }, 
+                            grid: { color: gridColor }, ticks: { color: blackColor, font: {family: 'Poppins', weight: '500'} }
+                        }
+                    },
+                    plugins: { 
+                        legend: { 
+                            display: showSolution, position: 'top', 
+                            labels: { color: blackColor, font: {family: 'Poppins', weight: '600'} }
+                        }, 
+                        tooltip: { 
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleFont: { family: 'Poppins' },
+                            bodyFont: { family: 'Poppins', size: 13 },
+                            padding: 12,
+                            callbacks: { 
+                                label: (ctx) => {
+                                    if(!showSolution) return '';
+                                    if(ctx.dataset.type === 'line') return 'Line of Best Fit';
+                                    if(ctx.dataset.label === 'Calculated Points') return `Calculated: (${ctx.parsed.x}, ${ctx.parsed.y})`;
+                                    return `Data: (${ctx.parsed.x}, ${ctx.parsed.y})`;
+                                } 
+                            } 
+                        } 
+                    }
+                }
+            });
+        }
+
+        function revealSolution() {
+            if(solutionRevealed) return;
+            solutionRevealed = true;
+            
+            const btn = document.getElementById('btn-reveal');
+            btn.innerHTML = '🎉 Solved!';
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            
+            const solContainer = document.getElementById('solution-container');
+            solContainer.classList.remove('hidden');
+            solContainer.classList.add('fade-in');
+
+            const s = currentData.stats;
+            const pts = currentData.points;
+            const g = currentData.graphData;
+            
+            // 1. Calculation Table
+            const rowsHTML = pts.map(p => `<tr><td class="py-2">${p.x}</td><td class="py-2">${p.y}</td><td class="py-2">${p.x * p.y}</td><td class="py-2">${p.x * p.x}</td><td class="py-2">${p.y * p.y}</td></tr>`).join('');
+            const footHTML = `<tr>
+                <td class="py-3 px-1 font-bold">$\\sum x = ${s.sumX}$</td>
+                <td class="py-3 px-1 font-bold">$\\sum y = ${s.sumY}$</td>
+                <td class="py-3 px-1 font-bold bg-blue-100 text-blue-900">$\\sum xy = ${s.sumXY}$</td>
+                <td class="py-3 px-1 font-bold bg-emerald-100 text-emerald-900">$\\sum x^2 = ${s.sumX2}$</td>
+                <td class="py-3 px-1 font-bold bg-orange-100 text-orange-900">$\\sum y^2 = ${s.sumY2}$</td>
+            </tr>`;
+            document.getElementById('sol-table-body').innerHTML = rowsHTML;
+            document.getElementById('sol-table-foot').innerHTML = footHTML;
+
+            // 2. Pearson's r
+            const rFormula = `$$r = \\frac{n(\\sum xy) - (\\sum x)(\\sum y)}{\\sqrt{[n(\\sum x^2) - (\\sum x)^2][n(\\sum y^2) - (\\sum y)^2]}}$$`;
+            const rSubstitution = `$$r = \\frac{${s.n}(${s.sumXY}) - (${s.sumX})(${s.sumY})}{\\sqrt{[${s.n}(${s.sumX2}) - (${s.sumX})^2][${s.n}(${s.sumY2}) - (${s.sumY})^2]}}$$`;
+            
+            document.getElementById('sol-r-formula').innerHTML = `${rFormula} <div class="my-2 text-center text-amber-600 font-bold text-xl">↓</div> ${rSubstitution}`;
+            document.getElementById('sol-r-result').innerHTML = `$$r = ${s.r}$$`;
+
+            // 3. Stats List (Ensure proper JS string injection for MathJax)
+            document.getElementById('sol-stats-list').innerHTML = `
+                <li class="bg-white p-2 rounded shadow-sm border border-emerald-50">$\\bar{x} = ${s.meanX}$</li>
+                <li class="bg-white p-2 rounded shadow-sm border border-emerald-50">$\\bar{y} = ${s.meanY}$</li>
+                <li class="bg-white p-2 rounded shadow-sm border border-emerald-50">$s_x = ${s.sx}$</li>
+                <li class="bg-white p-2 rounded shadow-sm border border-emerald-50">$s_y = ${s.sy}$</li>
+            `;
+
+            // 4. Slope & Intercept
+            document.getElementById('sol-formulas').innerHTML = `
+                <div class="bg-white p-4 rounded-xl border border-indigo-50 shadow-sm text-center">
+                    <div class="text-xs uppercase font-bold text-slate-400 mb-2 tracking-wide">Slope ($m$)</div>
+                    $$m = (${s.r}) \\frac{${s.sy}}{${s.sx}}$$
+                    <div class="text-indigo-700 font-bold mt-2 text-lg">$$m = ${s.m}$$</div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-indigo-50 shadow-sm text-center">
+                    <div class="text-xs uppercase font-bold text-slate-400 mb-2 tracking-wide">Y-Intercept ($c$)</div>
+                    $$c = ${s.meanY} - (${s.m})(${s.meanX})$$
+                    <div class="text-indigo-700 font-bold mt-2 text-lg">$$c = ${s.c}$$</div>
+                </div>
+            `;
+            
+            // 5. Final Equation
+            const signC = s.c >= 0 ? "+" : "-";
+            document.getElementById('sol-equation').innerHTML = `$$\\hat{y} = ${s.m}x ${signC} ${Math.abs(s.c)}$$`;
+
+            // 6. Graphing Points
+            document.getElementById('sol-pt1').innerHTML = `Point 1: <br> $(x_1 = ${g.x1}, \\; y_1 = ${g.y1})$`;
+            document.getElementById('sol-pt2').innerHTML = `Point 2: <br> $(x_2 = ${g.x2}, \\; y_2 = ${g.y2})$`;
+
+            // Initialize Solution Chart
+            initChart('solutionChart', true);
+
+            // Typeset MathJax then scroll down
+            MathJax.typesetPromise([solContainer]).then(() => {
+                solContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        }
+
+        function generateProblem() {
+            currentData = generateData();
+            renderProblem();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        window.onload = generateProblem;
+    </script>
+</body>
+</html>
